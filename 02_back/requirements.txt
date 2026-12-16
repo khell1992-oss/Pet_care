@@ -1,0 +1,13 @@
+# 백엔드(Colab)에서 설치할 패키지
+# 사용법 : !pip install -q -r "{BACK_FOLDER}/requirements.txt"
+# torch, transformers, pandas, requests는 Colab에 기본으로 깔려 있어요.
+bitsandbytes
+accelerate
+peft
+faiss-cpu
+sentence-transformers
+pypdf
+fastapi
+uvicorn
+pyngrok
+langgraph
