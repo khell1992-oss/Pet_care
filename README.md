@@ -49,12 +49,12 @@
 # 처음 한 번만
 python -m venv .venv
 .venv\Scripts\activate          # Mac : source .venv/bin/activate
-pip install -r 01_front/requirements.txt
+pip install -r 01_frontend/requirements.txt
 
 # 01_front/.env.example 을 복사해서 01_front/.env 로 이름을 바꾸고 API_URL에 ngrok 주소 넣기
 
 # 실행 (프로젝트 폴더에서)
-python -m streamlit run 01_front/app.py
+python -m streamlit run 01_frontend/app.py
 ```
 
 > Colab 런타임을 다시 시작하면 ngrok 주소가 바뀌어요. 그때마다 `01_front/.env`의 `API_URL`만 바꾸면 됩니다.

@@ -1,5 +1,3 @@
-# 프론트엔드(내 컴퓨터)에서 설치할 패키지
-# 사용법 : pip install -r 01_front/requirements.txt
 streamlit
 requests
 python-dotenv
