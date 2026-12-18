@@ -28,15 +28,15 @@ EVAL_CSV_PATH  = DATASET_FOLDER + "/프로젝트_261119_평가질문_30_v2.csv" 
 # 2. LLM 모델
 # ------------------------------------------------------------------------------
 # T4(15GB)에서는 7B를 사용 / L4(22GB)에서는 14B도 가능 (4비트 기준)
-MODEL_ID = "Qwen/Qwen2.5-7B-Instruct"
-# MODEL_ID = "Qwen/Qwen2.5-14B-Instruct"
+# MODEL_ID = "Qwen/Qwen2.5-7B-Instruct"
+MODEL_ID = "Qwen/Qwen2.5-14B-Instruct"
 
 # LoRA 사용 여부
 # ※ LoRA는 학습할 때 쓴 모델과 "같은 크기"의 모델에만 붙일 수 있습니다.
 #   (14B로 학습한 LoRA를 7B 모델에 붙이면 size mismatch 오류가 납니다)
 USE_LORA  = True
-LORA_PATH = "/content/drive/MyDrive/dog_chatbot_lora_7B"   # 7B로 학습한 LoRA
-# LORA_PATH = "/content/drive/MyDrive/dog_chatbot_lora_final_v2"   # 14B로 학습한 LoRA
+# LORA_PATH = "/content/drive/MyDrive/dog_chatbot_lora_7B"   # 7B로 학습한 LoRA
+LORA_PATH = "/content/drive/MyDrive/dog_chatbot_lora_final_v2"   # 14B로 학습한 LoRA
 
 MAX_NEW_TOKENS = 300   # 답변 최대 길이(토큰 수)
 
