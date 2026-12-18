@@ -13,7 +13,7 @@
 
 | 폴더 | 내용 | 실행 위치 |
 |---|---|---|
-| `01_front/` | `app.py` Streamlit 화면, `gradio_app.py` 예전 Gradio 화면(보관용) | 내 컴퓨터 |
+| `01_front/` | `app.py` Streamlit 화면 | 내 컴퓨터 |
 | `02_back/` | 모델·검색·답변·API 서버 코드 | Colab |
 | `03_data/` | 데이터 (PDF·CSV는 드라이브에서 관리, GitHub에는 올리지 않음) | - |
 | `04_assets/` | 이미지 등 | - |
