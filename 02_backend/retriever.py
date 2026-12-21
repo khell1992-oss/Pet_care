@@ -9,7 +9,7 @@
 
 import config
 import vector_db
-
+import bm25_search  # 키워드 검색(BM25) - 261221 추가
 
 def search_chunks(question, pet_type=None, top_k=None, min_score=None, pet_info=None):
 
@@ -33,13 +33,35 @@ def search_chunks(question, pet_type=None, top_k=None, min_score=None, pet_info=
     scores, indices = vector_db.vector_index.search(question_embedding.astype("float32"),
                                                     config.SEARCH_K)
 
+    scores, indices = vector_db.vector_index.search(question_embedding.astype("float32"),
+                                                    config.SEARCH_K)
+
+    # 벡터 검색으로 찾은 조각 번호 모으기 (-1은 "못 찾음"이라 빼기)
+    candidate_ids = []
+
+    for i in indices[0]:
+        if i != -1:
+            candidate_ids.append(int(i))
+
+    # 2-1. 키워드 검색(BM25)으로 찾은 조각 번호도 추가 (261221 추가)
+    #      벡터 검색에 이미 있는 번호는 건너뛰고, 새로 찾은 것만 더하기
+    if config.USE_BM25:
+
+        vector_count = len(candidate_ids)
+        bm25_ids = bm25_search.search_bm25(search_query, config.BM25_K)
+        new_count = 0
+
+        for i in bm25_ids:
+            if i not in candidate_ids:
+                candidate_ids.append(i)
+                new_count = new_count + 1
+
+        print(f"[검색] 벡터 후보 {vector_count}개 + BM25로 새로 찾은 후보 {new_count}개", flush=True)
+
     # 3. 다른 동물 자료는 빼기 (고양이 질문 → 강아지 전용 자료 제외)
     candidates = []
 
-    for i in indices[0]:
-
-        if i == -1:
-            continue
+    for i in candidate_ids:
 
         chunk = vector_db.dataset_chunk[i]
 
