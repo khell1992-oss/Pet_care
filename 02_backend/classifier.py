@@ -70,7 +70,22 @@ def llm_pet_type(question, before_pets=None):
 
     if before_pets is None:
         before_pets = []
+    # 0. 질문에 동물 이름이 그대로 있으면 LLM에게 묻지 않고 바로 결정 (속도 향상)
+    pet_words = {"강아지": ["강아지","반려견"],
+                 "고양이": ["고양이","반려묘"],
+                 "관상어": ["관상어","물고기","베타"]}
 
+    found = []
+
+    for pet, words in pet_words.item():
+        for word in words:
+            if word in question:
+                found.append(pet)
+                break   # 이 동물은 찾았으니 다음 동물로 넘어가기
+    if len(found) > 0:
+        print("[동물 판단] 단어로 바로 결정 : ", found, flush=True)
+        return found
+    
     # 1. LLM에게 물어보기 (여러 동물이 나올 수 있어서 15토큰)
     answer = ask_llm(question, system=CLASSIFY_PROMPT, max_new_tokens=15)
 

@@ -10,7 +10,7 @@ import pandas as pd
 from sentence_transformers import SentenceTransformer, CrossEncoder
 
 import config
-
+import bm25_search  # 키워드 검색(BM25) - 261221추가
 
 # 불러온 것을 담아 둘 곳 (처음에는 비어 있음)
 vector_index = None      # FAISS 벡터 DB
@@ -42,3 +42,7 @@ def load_vector_db():
         print("확인 완료 : 벡터 수와 조각 수가 같아요")
     else:
         print("주의 : 벡터 수와 조각 수가 달라요. 저장한 파일을 다시 확인하세요")
+
+    # 5) 키워드 검색(BM25) 준비 : 조각 글을 단어로 나눠서 검색 사전 만들기 (261221 추가)
+    if config.USE_BM25:
+        bm25_search.build_bm25(dataset_chunk)

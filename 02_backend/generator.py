@@ -237,6 +237,15 @@ def ask_llm_rag(question, history=None, pet_type=None, pet_info=None, model=None
 
     history = clean_history(history)
 
+    # 최근 대화만 남기기 (대화가 길어지면 느려지고 답변이 흐려짐)
+    # 질문 1개 + 답변 1개 = 2개 라서 MAX_HISTORY에 2를 곱함
+    max_count = config.MAX_HISTORY * 2
+
+    if max_count > 0:
+        history = history[-max_count:]  # 리스트의 뒤에서부터 max_count개만
+    else:
+        history = []
+
     print("========== 확인용 ==========")
     print("질문 :", question)
     print("동물 :", pet_type)

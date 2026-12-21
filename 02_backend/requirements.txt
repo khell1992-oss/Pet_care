@@ -11,3 +11,5 @@ fastapi
 uvicorn
 pyngrok
 langgraph
+rank-bm25
+kiwipiepy   # 한국어 형태소 분석기 ( BM25용 단어 나누기 )
