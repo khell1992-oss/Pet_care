@@ -2,8 +2,15 @@ import streamlit as st
 import random
 import requests
 from pathlib import Path
+import os
+from dotenv import load_dotenv
 
-API_URL = "https://diocese-tinfoil-neurosis.ngrok-free.dev" # 코랩 런타임 종료시 주소가 변경될수있음 
+# app.py와 같은 폴더의 .env 읽기
+load_dotenv(Path(__file__).parent / ".env")
+
+# .env에 API_URL이 없으면 같은 Colab 안의 API서버 주소 사용
+API_URL = os.getenv("API_URL", "http://127.0.0.1:8000").rstrip("/")
+print("API 주소 : ", API_URL)
 
 # 페이지 기본 설정
 st.set_page_config(page_title="반려돌봄단",
