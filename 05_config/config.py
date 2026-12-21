@@ -39,6 +39,7 @@ LORA_PATH = "/content/drive/MyDrive/dog_chatbot_lora_7B"   # 7B로 학습한 LoR
 # LORA_PATH = "/content/drive/MyDrive/dog_chatbot_lora_final_v2"   # 14B로 학습한 LoRA
 
 MAX_NEW_TOKENS = 300   # 답변 최대 길이(토큰 수)
+MAX_HISTORY = 3        # 모델에게 보여줄 이전 대화 수 (질문 + 답변 1쌍 = 1, 0이면 이전 대화 안 씀)
 
 
 # ------------------------------------------------------------------------------

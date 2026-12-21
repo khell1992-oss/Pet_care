@@ -65,7 +65,8 @@ def search_chunks(question, pet_type=None, top_k=None, min_score=None, pet_info=
 
         chunk = vector_db.dataset_chunk[i]
 
-        if pet_type in ["강아지", "고양이"]:
+        # 동물이 정해진 질문이면 (모름 제외) 그 동물 자료와 공통 자료만 남기기  261221
+        if pet_type in config.Pet_TYPES and pet_type != "모름":
             if chunk["pet"] != pet_type and chunk["pet"] != "공통":
                 continue
 
