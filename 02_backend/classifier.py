@@ -77,7 +77,7 @@ def llm_pet_type(question, before_pets=None):
 
     found = []
 
-    for pet, words in pet_words.item():
+    for pet, words in pet_words.items():
         for word in words:
             if word in question:
                 found.append(pet)
