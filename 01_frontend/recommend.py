@@ -1,4 +1,17 @@
 import streamlit as st
+import pandas as pd
+from pathlib import Path
+import sys
+
+# 백엔드 폴더 경로 설정
+BASE_DIR = Path(__file__).resolve().parent.parent
+BACKEND_DIR = BASE_DIR / "02_backend"
+
+if str(BACKEND_DIR) not in sys.path:
+    sys.path.insert(0, str(BACKEND_DIR))
+
+# 사료 데이터 필터링 함수 가져오기
+from food_db import get_recommend_foods
 
 # 기본 정보 저장
 def save_recommend_pet_info(pet_fields):
@@ -93,12 +106,118 @@ def save_recommend_preference():
 def render_recommend(pet_fields):
     # ===================================================================================================
     # 맞춤사료추천 화면
+
     if st.session_state.current_menu == "맞춤사료추천":
+
+        # 추천 화면 상태 초기화
+        if "recommend_page" not in st.session_state:
+            st.session_state.recommend_page = "input"
+
+        if "recommend_results" not in st.session_state:
+            st.session_state.recommend_results = None
 
         st.header("🐾 맞춤 사료 추천")
         st.write("반려동물에게 적합한 사료를 찾아볼게요.")
 
         st.divider()
+
+        # ==========================================
+        # 추천 결과 화면
+        if st.session_state.recommend_page == "result":
+            st.header("🥣 맞춤 사료 추천 결과")
+            st.caption("입력한 반려동물 정보와 사료 선호 조건을 "
+                       "바탕으로 추린 제품입니다.")
+
+            recommended_foods = st.session_state.recommend_results
+
+            if recommended_foods is None or recommended_foods.empty:
+                st.warning("추천할 수 있는 제품이 없습니다.")
+
+            else:
+                top_foods = recommended_foods.head(3)
+
+                st.success(f"추천 가능한 제품 후보 "
+                           f"{len(recommended_foods)}개를 찾았습니다.")
+
+                for rank, (_, food) in enumerate(top_foods.iterrows(),
+                                                 start=1):
+
+                    with st.container(border=True):
+                        st.markdown(f"### 🏅 {rank}위")
+                        st.subheader(str(food.get("제품명", "제품명 미확인")))
+
+                        st.caption(str(food.get("브랜드(제조사)", "브랜드 미확인")))
+
+                        info_col1, info_col2 = st.columns(2)
+
+                        with info_col1:
+                            st.write(f"**사료 유형**\n"
+                                     f"{food.get('사료 유형', '미확인')}")
+
+                        with info_col2:
+
+                            price = pd.to_numeric(food.get("가격"), errors="coerce")
+
+                            # 포장중량과 포장단위 가져오기
+                            package_weight = food.get("포장 중량", "미확인")
+                            package_unit = food.get("포장 단위", "")
+
+                            # 판매가격 표시
+                            price_text = (f"{price:,.0f}원"
+                                          if pd.notna(price)
+                                          else "미확인")
+
+                            # 포장중량 표시
+                            if pd.notna(package_weight) and str(package_weight).strip():
+                                weight_text = f"{package_weight}{package_unit}"
+                            else:
+                                weight_text = "미확인"
+
+                            st.write(f"**판매 가격**\n{price_text} ({weight_text})")
+
+                        st.divider()
+
+                        st.markdown("**주요 영양성분**")
+
+                        nutrient_col1, nutrient_col2 = st.columns(2)
+
+                        with nutrient_col1:
+                            st.write(f"조단백질: {food.get('조단백질(%)', '미확인')}")
+                            st.write(f"조지방: {food.get('조지방(%)', '미확인')}")
+
+                        with nutrient_col2:
+                            st.write(f"조섬유: {food.get('조섬유(%)', '미확인')}")
+                            st.write(f"조회분: {food.get('조회분(%)', '미확인')}")
+
+                        st.divider()
+
+                        st.markdown("**추천 근거**")
+
+                        st.write(f"선호 원료 일치: "
+                                 f"{food.get('일치한 선호 원료', '미확인')}")
+
+                        st.caption(f"선호 원료 일치 점수: "
+                                   f"{food.get('추천 점수', 0)}점")
+
+                        with st.expander("전체 원재료 확인"):
+                            st.write(food.get("원재료", "미확인"))
+
+                        st.warning("알레르기 안전성이 확인된 제품은 아닙니다. "
+                                   "급여 전 원재료와 제조사의 알레르기 정보를 "
+                                   "추가로 확인해 주세요.")
+
+            st.divider()
+
+            if st.button(
+                "← 입력 정보 다시 확인",
+                use_container_width=True
+            ):
+                st.session_state.recommend_page = "input"
+                st.session_state.recommend_step = 4
+                st.rerun()
+
+            st.stop()
+
 
         # ==========================================
         # STEP 1. 기본정보 및 건강·생활 정보
@@ -200,7 +319,7 @@ def render_recommend(pet_fields):
                 st.divider()
 
                 st.form_submit_button(
-                    "알레르기 정보 저장",
+                    "다음 →",
                     use_container_width=True,
                     on_click=save_recommend_allergy
                 )
@@ -273,5 +392,99 @@ def render_recommend(pet_fields):
                 st.session_state.recommend_step = 2
                 st.rerun()
 
-        st.stop()
+        
+        # ==========================================
+        # STEP 4. 입력 정보 확인 및 사료 추천
+        elif st.session_state.recommend_step == 4:
+            st.subheader("STEP 4. 입력 정보 확인")
+            st.progress(1.0)
 
+            st.caption("입력한 정보를 확인해 주세요. "
+                       "내용을 수정하려면 이전 단계로 돌아갈 수 있습니다.")
+
+            # 저장된 입력 정보 가져오기
+            health_info = st.session_state.recommend_info["health"]
+            allergy_info = st.session_state.recommend_info["allergy"]
+            preference_info = st.session_state.recommend_info["preference"]
+
+            # 기본 정보
+            st.markdown("### 🐾 반려동물 정보")
+
+            st.write(f"이름: {health_info.get('name') or '미입력'}")
+            st.write(f"동물 종류: {health_info.get('animal_type') or '미입력'}")
+            st.write(f"나이: {health_info.get('age') or '미입력'}")
+            st.write(f"품종: {health_info.get('breed') or '미입력'}")
+            st.write(f"성별: {health_info.get('gender') or '미입력'}")
+            st.write(f"체중: {health_info.get('weight') or '미입력'}kg")
+
+            # 건강 및 생활 정보
+            st.markdown("### 🩺 건강 및 생활 정보")
+
+            st.write(f"중성화 여부: {health_info.get('neutered', '미입력')}")
+            st.write(f"활동량: {health_info.get('activity', '미입력')}")
+            st.write(f"건강 상태: {health_info.get('health') or '미입력'}")
+
+            # 알레르기 및 제외 성분
+            st.markdown("### ⚠️ 알레르기 및 제외 성분")
+
+            st.write(f"알레르기 여부: "
+                     f"{allergy_info.get('allergy_status', '미입력')}")
+            st.write(f"알레르기 유발 식품: "
+                     f"{allergy_info.get('allergens') or '미입력'}")
+            st.write(f"제외 성분: "
+                     f"{allergy_info.get('excluded_ingredients') or '미입력'}")
+
+            # 예산 및 기호
+            st.markdown("### 🍚 예산 및 사료 선호도")
+
+            st.write(f"월 예산: {preference_info.get('budget', '미입력')}")
+            st.write(f"선호 사료 형태: "
+                     f"{preference_info.get('food_type', '미입력')}")
+            st.write(f"선호 원료: "
+                     f"{preference_info.get('preferred_ingredients') or '미입력'}")
+            st.write(f"기타 선호사항: "
+                     f"{preference_info.get('food_preference') or '미입력'}")
+
+            st.divider()
+
+            # 이전 단계 및 추천 시작 버튼
+            col1, col2 = st.columns(2)
+
+            with col1:
+                if st.button("← 이전 단계",
+                             use_container_width=True):
+                    st.session_state.recommend_step = 3
+                    st.rerun()
+
+            with col2:
+                start_recommend = st.button("사료 추천 시작",
+                                            type="primary",
+                                            use_container_width=True)
+
+            
+            # 추천 시작
+            if start_recommend:
+
+                animal_type = health_info.get("animal_type", "")
+
+                try:
+                    recommended_foods = get_recommend_foods(animal_type=animal_type,
+                                                            allergens=allergy_info.get("allergens", ""),
+                                                            excluded_ingredients=allergy_info.get("excluded_ingredients", ""),
+                                                            allergy_status=allergy_info.get("allergy_status", "선택하세요"),
+                                                            food_type=preference_info.get("food_type", "상관없음"),
+                                                            preferred_ingredients=preference_info.get("preferred_ingredients", ""))
+
+                    # 추천 결과 저장
+                    st.session_state.recommend_results = (recommended_foods)
+
+                    # 결과 화면으로 이동
+                    st.session_state.recommend_page = "result"
+
+                    st.rerun()
+
+                except Exception as e:
+                    st.error(f"사료 추천 처리 중 오류가 발생했습니다: {e}")
+
+
+        st.stop()
