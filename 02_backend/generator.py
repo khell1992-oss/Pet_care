@@ -269,7 +269,7 @@ def ask_llm_rag(question, history=None, pet_type=None, pet_info=None, model=None
     # 3) 답변 생성
     answer = generate(messages,
                       model=model,
-                      no_repeat_ngram_size=3,
+                    #   no_repeat_ngram_size=3,
                       repetition_penalty=1.1)   # 같은 말 반복을 줄이는 설정
 
     # 물결표 오류 방지
