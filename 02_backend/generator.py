@@ -61,6 +61,11 @@ def generate(messages, max_new_tokens=None, model=None, **options):
     return tokenizer.decode(new_tokens, skip_special_tokens=True).strip()
 
 
+# 답변에 중국어(한자)나 일본어(히라가나·가타카나)가 섞였는지 확인
+def has_foreign(text):
+    return re.search(r"[\u4e00-\u9fff\u3040-\u30ff]", text) is not None
+
+
 # 참고자료 없이 바로 질문 (원래 # 34)
 def ask_llm(question, system=None, max_new_tokens=None, model=None):
 
