@@ -271,10 +271,28 @@ def ask_llm_rag(question, history=None, pet_type=None, pet_info=None, model=None
                 + [{"role": "user", "content": user_content}])
 
     # 3) 답변 생성
-    answer = generate(messages,
-                      model=model,
-                    #   no_repeat_ngram_size=3,
-                      repetition_penalty=1.1)   # 같은 말 반복을 줄이는 설정
+    # repetition_penalty는 참고자료의 한국어 글자에도 벌점을 줘서
+    # 중국어로 바뀌는 원인이 됨 → 삭제
+    answer = generate(messages, model=model)
+
+    # 그래도 중국어·일본어가 섞이면 그 문장만 빼기 (LoRA 사용 여부와 상관없이 동작)
+    if has_foreign(answer):
+        print("[확인] 외국어가 섞인 문장을 뺐어요", flush=True)
+
+        good_lines = []
+
+        for line in answer.split("\n"):
+            # 한 줄을 문장 단위로 나누기 (마침표·물음표·느낌표, 중국어 마침표 "。" 기준)
+            sentences = re.split(r"(?<=[.!?。！？])", line)
+
+            good_sentences = []
+            for sentence in sentences:
+                if not has_foreign(sentence):
+                    good_sentences.append(sentence)
+
+            good_lines.append("".join(good_sentences).strip())
+
+        answer = "\n".join(good_lines).strip()
 
     # 물결표 오류 방지
     answer = answer.replace("\\~", "~")
