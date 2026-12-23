@@ -6,6 +6,7 @@
 # ※ model_loader.load_model() 과 vector_db.load_vector_db() 를 먼저 실행해야 합니다.
 # ==============================================================================
 
+import re
 import urllib.parse
 import torch
 
