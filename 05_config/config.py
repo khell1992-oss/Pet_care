@@ -28,15 +28,15 @@ EVAL_CSV_PATH  = DATASET_FOLDER + "/프로젝트_261119_평가질문_30_v2.csv" 
 # 2. LLM 모델
 # ------------------------------------------------------------------------------
 # T4(15GB)에서는 7B를 사용 / L4(22GB)에서는 14B도 가능 (4비트 기준)
-MODEL_ID = "Qwen/Qwen2.5-7B-Instruct"
-# MODEL_ID = "Qwen/Qwen2.5-14B-Instruct"
+# MODEL_ID = "Qwen/Qwen2.5-7B-Instruct"
+MODEL_ID = "Qwen/Qwen2.5-14B-Instruct"
 
 # LoRA 사용 여부
 # ※ LoRA는 학습할 때 쓴 모델과 "같은 크기"의 모델에만 붙일 수 있습니다.
 #   (14B로 학습한 LoRA를 7B 모델에 붙이면 size mismatch 오류가 납니다)
 USE_LORA  = False
-LORA_PATH = "/content/drive/MyDrive/dog_chatbot_lora_7B"   # 7B로 학습한 LoRA
-# LORA_PATH = "/content/drive/MyDrive/dog_chatbot_lora_final_v2"   # 14B로 학습한 LoRA
+# LORA_PATH = "/content/drive/MyDrive/dog_chatbot_lora_7B"   # 7B로 학습한 LoRA
+LORA_PATH = "/content/drive/MyDrive/dog_chatbot_lora_final_v2"   # 14B로 학습한 LoRA
 
 MAX_NEW_TOKENS = 300   # 답변 최대 길이(토큰 수)
 MAX_HISTORY = 3        # 모델에게 보여줄 이전 대화 수 (질문 + 답변 1쌍 = 1, 0이면 이전 대화 안 씀)
@@ -53,7 +53,7 @@ TOP_K     = 3     # 최종으로 모델에게 넘겨줄 자료 개수
 MIN_SCORE = 0.3   # 리랭커 점수가 이보다 낮으면 관련 없는 자료로 보고 뺌 (0~1)
 
 # 키워드 검색(BM25) 설정 - 261221추가
-USE_BM25 = False # False로 바꾸면 기존처럼 벡터 검색만 사용
+USE_BM25 = True # False로 바꾸면 기존처럼 벡터 검색만 사용
 BM25_K = 30     # BM25에서 가져와서 벡터 검색 후보에 더할 개수
 
 # 청킹(글 자르기) 설정
