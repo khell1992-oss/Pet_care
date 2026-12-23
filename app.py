@@ -124,3 +124,5 @@ if st.session_state.current_menu == "사료성분비교":
 
 # AI 상담 화면
 render_chat(API_URL, pet_fields, save_left_profile)
+
+# 테스트
