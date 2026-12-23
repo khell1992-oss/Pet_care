@@ -6,6 +6,7 @@
 # ※ model_loader.load_model() 과 vector_db.load_vector_db() 를 먼저 실행해야 합니다.
 # ==============================================================================
 
+import re
 import urllib.parse
 import torch
 
@@ -60,6 +61,11 @@ def generate(messages, max_new_tokens=None, model=None, **options):
     return tokenizer.decode(new_tokens, skip_special_tokens=True).strip()
 
 
+# 답변에 중국어(한자)나 일본어(히라가나·가타카나)가 섞였는지 확인
+def has_foreign(text):
+    return re.search(r"[\u4e00-\u9fff\u3040-\u30ff]", text) is not None
+
+
 # 참고자료 없이 바로 질문 (원래 # 34)
 def ask_llm(question, system=None, max_new_tokens=None, model=None):
 
@@ -70,6 +76,13 @@ def ask_llm(question, system=None, max_new_tokens=None, model=None):
         messages.append({"role": "system", "content": system})
 
     messages.append({"role": "user", "content": question})
+
+    # 분류(응급 판단·동물 판단)는 LoRA 없이 기본 모델로 하기
+    # LoRA는 질문-답변 형식으로 학습해서 "응급/일반" 같은 한 단어 분류를 잘 못함
+    # with 블록 안에서만 LoRA가 꺼지고, 끝나면 다시 켜짐
+    if model is None and model_loader.lora_model is not None:
+        with model_loader.lora_model.disable_adapter():
+            return generate(messages, max_new_tokens, model_loader.lora_model)
 
     return generate(messages, max_new_tokens, model)
 
@@ -159,8 +172,7 @@ SYSTEM_PROMPT = """
 "먹여도 괜찮습니다", "안전합니다" 등의 표현은 반려동물에 대한 안전성이 신뢰할 수 있는 근거로 확인된 경우에만 사용한다.
 검색된 문서에 특정 약품의 동물 대상 안전성이 명확하게 확인되지 않는 경우, 투여 방법이나 투여량을 임의로 안내하지 않는다.
 참고자료가 없는 동물에 대한 질문에는 "자료가 없습니다." 라는 문구를 출력한다.
-응급 상황(호흡곤란, 경련, 의식 저하, 심한 출혈, 반복되는 구토 등)이거나 질병이 의심되는 질문에는 답변의 마지막에 "정확한 진단과 치료를 위해 동물병원 방문을 권장합니다."라는 문구를 반드시 출력한다.
-답변은 핵심 위주로 3~5문장 이내로 간결하게 작성한다. 단, 동물병원 방문 권장 문구와 의약품 안전 안내 문구는 문장 수에 포함하지 않는다.
+답변은 핵심 위주로 3~5문장 이내로 간결하게 작성한다. 단, 의약품 안전 안내 문구는 문장 수에 포함하지 않는다.
 답변은 반드시 자연스러운 한국어로 작성한다.
 영어, 중국어, 일본어 등 외국어 문장을 답변에 사용하지 않는다.
 전문 용어는 가능한 한 한국어로 풀어서 설명한다.
@@ -257,9 +269,7 @@ def ask_llm_rag(question, history=None, pet_type=None, pet_info=None, model=None
                     f"{make_pet_line(pet_type)}\n"
                     f"{make_pet_info_line(pet_info)}\n"
                     f"[사용자 질문]\n{question}\n\n"
-                    "참고 자료를 활용하여 질문에 답변해줘.\n"
-                    "질병이나 응급이 의심되는 질문이면 답변의 마지막 줄에 "
-                    "\"정확한 진단과 치료를 위해 동물병원 방문을 권장합니다.\"라고 써줘.")
+                    "참고 자료를 활용하여 질문에 답변해줘.")
 
     # 순서 : 시스템 지시문 → 이전 대화 → 현재 질문
     messages = ([{"role": "system", "content": SYSTEM_PROMPT}]
@@ -267,14 +277,41 @@ def ask_llm_rag(question, history=None, pet_type=None, pet_info=None, model=None
                 + [{"role": "user", "content": user_content}])
 
     # 3) 답변 생성
-    answer = generate(messages,
-                      model=model,
-                    #   no_repeat_ngram_size=3,
-                      repetition_penalty=1.1)   # 같은 말 반복을 줄이는 설정
+    # repetition_penalty는 참고자료의 한국어 글자에도 벌점을 줘서
+    # 중국어로 바뀌는 원인이 됨 → 삭제
+    answer = generate(messages, model=model)
+
+    # 그래도 중국어·일본어가 섞이면 그 문장만 빼기 (LoRA 사용 여부와 상관없이 동작)
+    if has_foreign(answer):
+        print("[확인] 외국어가 섞인 문장을 뺐어요", flush=True)
+
+        good_lines = []
+
+        for line in answer.split("\n"):
+            # 한 줄을 문장 단위로 나누기 (마침표·물음표·느낌표, 중국어 마침표 "。" 기준)
+            sentences = re.split(r"(?<=[.!?。！？])", line)
+
+            good_sentences = []
+            for sentence in sentences:
+                if not has_foreign(sentence):
+                    good_sentences.append(sentence)
+
+            good_lines.append("".join(good_sentences).strip())
+
+        answer = "\n".join(good_lines).strip()
 
     # 물결표 오류 방지
     answer = answer.replace("\\~", "~")
     answer = answer.replace("~~", "~")
+
+    # 병원 권장 문구 : 모델이 스스로 쓴 것은 지우고 (중복 방지)
+    answer = answer.replace(config.HOSPITAL_TEXT, "").strip()
+
+    # 질문에 건강 관련 단어가 있을 때만 코드에서 붙이기
+    for word in config.HEALTH_WORDS:
+        if word in question:
+            answer = answer + "\n\n" + config.HOSPITAL_TEXT
+            break   # 한 번만 붙이고 멈추기
 
     # 4) 자료에서 못 찾았다는 답변이면 출처를 붙이지 않음
     no_source_words = ["확인할 수 없습니다.", "강아지와 고양이에 대한 질문을 해주세요"]
