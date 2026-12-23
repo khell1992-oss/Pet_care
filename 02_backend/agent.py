@@ -34,7 +34,9 @@ EMERGENCY_PROMPT = """너는 반려동물 질문이 응급 상황인지 판단�
            독성 물질 섭취, 사고·추락, 반복되는 구토·설사, 배가 갑자기 부풀어 오름, 소변을 못 봄
 일반의 예 : 훈련 방법, 사료 고르기, 목욕 주기, 행동의 이유, 평소 관리 방법
 
-애매하면 "응급"으로 답한다."""
+질문에 증상이 나와 있는데 심각한지 애매하면 "응급"으로 답한다.
+증상 없이 정보만 묻는 질문(예 : 고양이는요?, 산책 시간, 사료 양)은 "일반"으로 답한다.
+이전 질문이 함께 주어지면 참고하되, 판단은 현재 질문을 기준으로 한다."""
 
 
 # ------------------------------------------------------------------------------
@@ -67,7 +69,21 @@ def emergency_node(state):
             return {"is_emergency": True, "reason": "키워드 : " + word}
 
     # ② 키워드가 없으면 모델에게 물어보기
-    result = ask_llm(question, system=EMERGENCY_PROMPT, max_new_tokens=5)
+    #    "고양이는요?"처럼 이어지는 질문은 직전 질문을 같이 보여줘야 판단이 정확함
+    before_question = ""
+
+    # 이전 대화를 뒤에서부터 보면서 가장 최근 사용자 질문 찾기
+    for message in reversed(state["history"]):
+        if message.get("role") == "user":
+            before_question = message.get("content", "")
+            break
+
+    check_text = question
+    if before_question:
+        check_text = f"이전 질문 : {before_question}\n현재 질문 : {question}"
+
+    result = ask_llm(check_text, system=EMERGENCY_PROMPT, max_new_tokens=5)
+    
     print("[0] 응급 판단 : 모델 -", result, flush=True)
 
     if "응급" in result:
