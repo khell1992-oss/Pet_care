@@ -68,12 +68,18 @@ for key, default_value in pet_fields.items():
 import sys
 
 FRONTEND_DIR = Path(__file__).resolve().parent / "01_frontend"
+BACKEND_DIR = Path(__file__).resolve().parent / "02_backend"
+
 if str(FRONTEND_DIR) not in sys.path:
     sys.path.insert(0, str(FRONTEND_DIR))
+
+if str(BACKEND_DIR) not in sys.path:
+    sys.path.insert(0, str(BACKEND_DIR))
 
 from pet_profile import render_profile, save_left_profile
 from recommend import render_recommend
 from chat import render_chat
+from compare import render_compare
 
 # ===================================================================================================
 # 메인 화면 제목
@@ -109,12 +115,14 @@ if st.session_state.current_menu == "맞춤사료추천":
 
 # ===================================================================================================
 # 사료성분비교 화면
+# 사료성분비교 화면
 if st.session_state.current_menu == "사료성분비교":
 
-    st.header("🔎 사료 성분 비교")
-    st.info("사료성분비교 화면은 준비중입니다.")
+    render_compare()
 
     st.stop()
 
 # AI 상담 화면
 render_chat(API_URL, pet_fields, save_left_profile)
+
+# 테스트
