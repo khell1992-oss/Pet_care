@@ -127,6 +127,14 @@ def render_chat(API_URL, pet_fields, save_left_profile):
                 elif result["status"] == "need_pet":
                     answer = result["message"]
 
+                # 응급이면 : 서버가 보내 준 동물병원 안내 문구를 그대로 사용
+                elif result["status"] == "emergency":
+                    answer = result["answer"]
+
+                # 그 밖의 상태가 오면 : 오류 대신 안내 문구 표시
+                else:
+                    answer = "알 수 없는 응답이 왔어요. 다시 질문해 주세요."
+
                 # AI 답변 저장
                 st.session_state.messages.append({"role": "assistant",
                                                   "content": answer})
