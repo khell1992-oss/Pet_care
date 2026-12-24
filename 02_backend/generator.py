@@ -86,6 +86,35 @@ def ask_llm(question, system=None, max_new_tokens=None, model=None):
 
     return generate(messages, max_new_tokens, model)
 
+# 이어지는 질문을 혼자서도 뜻이 통하는 질문으로 바꾸는 지시문
+REWRITE_PROMPT = """너는 이어지는 질문을 혼자서도 뜻이 통하는 질문으로 바꾸는 도우미이다.
+이전 질문의 주제를 현재 질문에 이어 붙여, 한 문장의 질문으로만 답한다.
+설명이나 답변은 하지 않는다.
+
+예)
+이전 질문 : 강아지 목욕은 얼마나 자주 해?
+현재 질문 : 고양이는?
+바꾼 질문 : 고양이 목욕은 얼마나 자주 해?"""
+
+
+# 이어지는 질문을 완전한 질문으로 바꾸기
+# 예) "강아지의 적정 산책시간이 어떻게 돼?" + "고양이는 어떻게 돼?"
+#     → "고양이의 적정 산책시간은 어떻게 돼?"
+def rewrite_question(question, before_question):
+
+    text = f"이전 질문 : {before_question}\n현재 질문 : {question}\n바꾼 질문 :"
+    new_question = ask_llm(text, system=REWRITE_PROMPT, max_new_tokens=40)
+
+    # 모델이 "바꾼 질문 :"까지 따라 쓴 경우 지우기
+    new_question = new_question.replace("바꾼 질문 :", "").strip()
+
+    # 바꾸기에 실패하면 (빈 답, 외국어) 두 질문을 그냥 이어 붙이기
+    if new_question == "" or has_foreign(new_question):
+        return before_question + " " + question
+
+    print("바꾼 질문 :", new_question, flush=True)
+    return new_question
+
 
 # ------------------------------------------------------------------------------
 # 2. 출처 표시 (원래 # 30)
@@ -241,12 +270,7 @@ def ask_llm_rag(question, history=None, pet_type=None, pet_info=None, model=None
     if isinstance(pet_type, list) and len(pet_type) == 1:
         pet_type = pet_type[0]
 
-    # 1) 자료 검색 : 동물이 둘 이상이면 동물마다 따로 검색해서 합치기
-    if isinstance(pet_type, list):
-        context, sources = retrieve_context_multi(question, pet_type, pet_info=pet_info)
-    else:
-        context, sources = retrieve_context(question, pet_type, pet_info=pet_info)
-
+    # 이전 대화 정리 (검색에도 써야 해서 검색보다 위로 올림)
     history = clean_history(history)
 
     # 최근 대화만 남기기 (대화가 길어지면 느려지고 답변이 흐려짐)
@@ -258,8 +282,45 @@ def ask_llm_rag(question, history=None, pet_type=None, pet_info=None, model=None
     else:
         history = []
 
+    # 검색과 답변에 쓸 질문 만들기
+    # "고양이는 어떻게 돼?"처럼 짧게 이어지는 질문(15자 미만)은 완전한 질문으로 바꾸기
+    search_question = question
+    before_question = ""
+
+    if len(question) < 15:
+        # 이전 대화를 뒤에서부터 보면서 가장 최근 사용자 질문 찾기
+        for message in reversed(history):
+            if message["role"] == "user":
+                before_question = message["content"]
+                break
+
+    if before_question:
+        search_question = rewrite_question(question, before_question)
+
+    # 1) 자료 검색 : 동물이 둘 이상이면 동물마다 따로 검색해서 합치기
+    if isinstance(pet_type, list):
+        context, sources = retrieve_context_multi(search_question, pet_type, pet_info=pet_info)
+    else:
+        context, sources = retrieve_context(search_question, pet_type, pet_info=pet_info)
+
+    # 참고할 자료가 하나도 없을 때 (검색 결과가 비어 있으면 context가 "")
+    no_source_rule = ""
+
+    if context == "":
+
+        # 1번 방식 : 모델에게 묻지 않고 정해진 문구로 바로 끝내기
+        if config.NO_SOURCE_MODE == "stop":
+            print("[확인] 참고 자료 없음 → 정해진 문구로 답변", flush=True)
+            return config.NO_SOURCE_ANSWER
+
+        # 2번 방식 : 모델이 답하되, 조심해서 짧게 답하도록 지시 추가
+        print("[확인] 참고 자료 없음 → 모델이 일반 지식으로 답변", flush=True)
+        no_source_rule = ("\n참고 자료가 없으므로, 일반적으로 알려진 내용만 3문장 이내로 답해줘. "
+                          "확실하지 않은 숫자(시간, 횟수, 양)는 쓰지 마.")
+
     print("========== 확인용 ==========")
     print("질문 :", question)
+    print("검색 문장 :", search_question)
     print("동물 :", pet_type)
     print("이전 대화 수 :", len(history))
     print("찾은 출처 :", list(sources.keys()))
@@ -268,8 +329,9 @@ def ask_llm_rag(question, history=None, pet_type=None, pet_info=None, model=None
     user_content = (f"[참고자료]\n{context}\n\n"
                     f"{make_pet_line(pet_type)}\n"
                     f"{make_pet_info_line(pet_info)}\n"
-                    f"[사용자 질문]\n{question}\n\n"
-                    "참고 자료를 활용하여 질문에 답변해줘.")
+                    f"[사용자 질문]\n{search_question}\n\n"
+                    "참고 자료를 활용하여 질문에 답변해줘."
+                    f"{no_source_rule}")
 
     # 순서 : 시스템 지시문 → 이전 대화 → 현재 질문
     messages = ([{"role": "system", "content": SYSTEM_PROMPT}]
@@ -299,6 +361,10 @@ def ask_llm_rag(question, history=None, pet_type=None, pet_info=None, model=None
             good_lines.append("".join(good_sentences).strip())
 
         answer = "\n".join(good_lines).strip()
+
+    # 2번 방식으로 자료 없이 답한 경우 : 맨 앞에 안내 문구 붙이기
+    if context == "":
+        answer = config.NO_SOURCE_NOTICE + "\n\n" + answer
 
     # 물결표 오류 방지
     answer = answer.replace("\\~", "~")
